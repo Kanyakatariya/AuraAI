@@ -1,68 +1,98 @@
-# ✅ Final predict.py with robust input handling and expected column alignment
+# data/models/predict.py
 
-import pickle
-import pandas as pd
-import numpy as np
 import os
 import json
+from openai import OpenAI
+from dotenv import load_dotenv
 
-# Load model, scaler, and expected columns
-with open("data/models/mental_health_model.pkl", "rb") as f:
-    model = pickle.load(f)
+# Load environment variables
+load_dotenv()
 
-with open("data/models/scaler.pkl", "rb") as f:
-    scaler = pickle.load(f)
+client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
-with open("data/models/expected_columns.json", "r") as f:
-    expected_columns = json.load(f)
+def predict_mental_state(user_input):
+    """
+    Predicts mental state using GPT and also provides tailored suggestions + resources.
+    """
+    summary = "\n".join([f"{k}: {v}" for k, v in user_input.items()])
 
-# Define suggestions
-SUGGESTIONS = {
-    0: "Keep journaling, socializing, and exercising to stay balanced.",
-    1: "Practice self-care, get enough sleep, and manage work-life balance.",
-    2: "Try yoga, breathing exercises, light physical activity.",
-    3: "Talk to close ones, reduce screen time, practice meditation.",
-    4: "Consider therapy, reach out to professionals, and get social support."
-}
+    prompt = f"""
+    You are a mental wellness assistant.
+    Based on the following user data, determine their mental state and provide:
+    1. A short state label (e.g., Mentally Well, Moderate, Stressed, Unwell, Critical, or another relevant state)
+    2. A personalized tip (1–2 sentences)
+    3. 2 helpful resources (video/blog/article) with title and URL
 
-# Features that need one-hot encoding
-CATEGORICAL_FEATURES = [
-    'gender', 'education_level', 'employment_status',
-    'medication_use', 'substance_use'
-]
+    User data:
+    {summary}
 
-# Features that need to be cast to numeric
-NUMERIC_FEATURES = [
-    'age', 'sleep_hours', 'physical_activity_hrs',
-    'social_support_score', 'anxiety_score', 'depression_score', 'stress_level',
-    'family_history_mental_illness', 'chronic_illnesses', 'therapy', 'meditation',
-    'financial_stress', 'work_stress', 'self_esteem_score', 'life_satisfaction_score',
-    'loneliness_score'
-]
+    Return your answer in this JSON format:
+    {{
+        "label": "string",
+        "tip": "string",
+        "resources": [
+            {{"type": "video/blog/article", "title": "string", "url": "string"}},
+            {{"type": "video/blog/article", "title": "string", "url": "string"}}
+        ]
+    }}
+    """
+    try:
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": "You provide supportive mental health feedback."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.7
+        )
+        gpt_output = response.choices[0].message.content.strip()
+        data = json.loads(gpt_output)
+        return data.get("label", "Unknown"), data.get("tip", ""), data.get("resources", []), user_input
+    except Exception as e:
+        print(f"Error during prediction: {e}")
+        return "Error", f"Prediction failed: {str(e)}", [], user_input
 
-def predict_mental_state(user_input_dict):
-    df = pd.DataFrame([user_input_dict])
+def analyze_weekly_entries(weekly_entries):
+    """
+    Analyzes a week's worth of journal entries for emotional patterns.
+    """
+    full_text = ""
+    for entry in weekly_entries:
+        full_text += f"**{entry['date']}**: {entry['text']}\n"
 
-    # Strip whitespace and title-case for consistency
-    for col in CATEGORICAL_FEATURES:
-        if col in df.columns:
-            df[col] = df[col].astype(str).str.strip().str.title()
+    prompt = f"""
+    You are an AI wellness coach. Review the following week's journal entries and provide a comprehensive summary. Your analysis should include:
+    1. A narrative of the weekly mood arc (e.g., "Your mood was neutral at the start of the week but became more positive towards the weekend.").
+    2. The main emotional themes or recurring keywords.
+    3. A concluding positive insight or gentle suggestion for the upcoming week.
 
-    # Ensure numeric columns are parsed correctly
-    for col in NUMERIC_FEATURES:
-        df[col] = pd.to_numeric(df[col], errors='coerce').fillna(0)
+    Weekly Journal Entries:
+    {full_text}
 
-    # One-hot encode categorical features
-    df_encoded = pd.get_dummies(df, columns=CATEGORICAL_FEATURES)
-
-    # Reindex to expected columns
-    df_encoded = df_encoded.reindex(columns=expected_columns, fill_value=0)
-
-    # Scale
-    df_scaled = scaler.transform(df_encoded)
-
-    # Predict
-    pred = model.predict(df_scaled)[0]
-    suggestion = SUGGESTIONS.get(pred, "No suggestion available.")
-
-    return pred, suggestion
+    Return your analysis in this JSON format:
+    {{
+        "mood_arc": "string",
+        "main_themes": ["string", "string"],
+        "insight": "string"
+    }}
+    """
+    try:
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": "You are an empathetic AI wellness coach. Your analysis is insightful and supportive."},
+                {"role": "user", "content": prompt}
+            ],
+            temperature=0.6
+        )
+        gpt_output = response.choices[0].message.content.strip()
+        data = json.loads(gpt_output)
+        return data
+    except Exception as e:
+        # This is the key change: it will print the specific error
+        print(f"Error during weekly analysis: {e}")
+        return {
+            "mood_arc": "Could not generate weekly summary due to an error.",
+            "main_themes": [],
+            "insight": "Please try again later."
+        }
