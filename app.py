@@ -10,17 +10,18 @@ from datetime import datetime
 # Assuming these files exist in your project structure
 from data.models.predict import predict_mental_state, analyze_weekly_entries
 
+
 # Load environment variables
 load_dotenv()
 client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
 # --- Flask App & Database Configuration ---
 app = Flask(__name__)
-# A secure secret key is required for sessions and flash messages.
-app.config["SECRET_KEY"] = os.getenv("FLASK_SECRET_KEY", "your_strong_secret_key_here")
+# Get the secret key from the environment variable
+app.config["SECRET_KEY"] = os.getenv("FLASK_SECRET_KEY")
 
-# MySQL Database Configuration
-app.config['SQLALCHEMY_DATABASE_URI'] = 'mysql+pymysql://root:oneness%40123@localhost/mental_health_db'
+# Get the database URI from the environment variable
+app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv("DATABASE_URI")
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
 db = SQLAlchemy(app)
