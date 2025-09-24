@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mental Wellness Chatbot</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: {{ colors['primary'] }};
+            color: {{ colors['highlight'] }};
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .chat-box {
+            background-color: {{ colors['secondary'] }};
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            width: 90%;
+            max-width: 600px;
+            height: 80vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative; /* Needed for the button positioning */
+        }
+        .chat-header {
+            background-color: {{ colors['accent'] }};
+            color: {{ colors['primary'] }};
+            padding: 15px;
+            text-align: center;
+            font-size: 1.2em;
+            font-weight: bold;
+            position: relative;
+        }
+        /* New button styles */
+        .home-button {
+            position: absolute;
+            top: 50%;
+            left: 15px;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: {{ colors['primary'] }};
+            cursor: pointer;
+            font-size: 1.5em;
+            text-decoration: none;
+            transition: color 0.3s;
+        }
+        .home-button:hover {
+            color: #fff;
+        }
+
+        .chat-history {
+            flex-grow: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+        .message-bubble {
+            padding: 12px 18px;
+            border-radius: 20px;
+            margin-bottom: 15px;
+            max-width: 75%;
+            word-wrap: break-word;
+        }
+        .user-message {
+            background-color: {{ colors['highlight'] }};
+            color: {{ colors['primary'] }};
+            align-self: flex-end;
+            border-bottom-right-radius: 5px;
+        }
+        .bot-message {
+            background-color: #f1f0f0;
+            color: #333;
+            align-self: flex-start;
+            border-bottom-left-radius: 5px;
+        }
+        .chat-input-area {
+            display: flex;
+            padding: 15px;
+            background-color: {{ colors['secondary'] }};
+            border-top: 1px solid {{ colors['accent'] }};
+        }
+        .chat-input-area input {
+            flex-grow: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 20px;
+            background-color: {{ colors['primary'] }};
+            color: {{ colors['highlight'] }};
+            outline: none;
+            margin-right: 10px;
+        }
+        .chat-input-area button {
+            background-color: {{ colors['accent'] }};
+            color: {{ colors['primary'] }};
+            border: none;
+            border-radius: 50%;
+            width: 45px;
+            height: 45px;
+            cursor: pointer;
+            font-size: 1.5em;
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-box">
+        <div class="chat-header">
+            <a href="/" class="home-button">←</a>
+            Mental Wellness Chatbot
+        </div>
+        <div class="chat-history" id="chat-history">
+            <div class="message-bubble bot-message">Hello! I'm here to listen. How are you feeling today?</div>
+        </div>
+        <div class="chat-input-area">
+            <input type="text" id="user-input" placeholder="Type your message...">
+            <button onclick="sendMessage()">➤</button>
+        </div>
+    </div>
+
+    <script>
+        // Start with an empty conversation history
+        let conversationHistory = [];
+
+        function sendMessage() {
+            const userInput = document.getElementById('user-input');
+            const message = userInput.value.trim();
+            if (message === '') return;
+
+            // Display user message in the chat history
+            appendMessage(message, 'user');
+            userInput.value = '';
+
+            // Send message to the backend with the conversation history
+            fetch('/api/chat', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ message: message, history: conversationHistory })
+            })
+            .then(response => response.json())
+            .then(data => {
+                // Update conversation history with the new response
+                conversationHistory = data.history;
+                // Display bot message in the chat history
+                appendMessage(data.response, 'bot');
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                appendMessage("Sorry, I'm having trouble connecting right now. Please try again later.", 'bot');
+            });
+        }
+
+        function appendMessage(message, sender) {
+            const chatHistory = document.getElementById('chat-history');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message-bubble ${sender}-message`;
+            messageDiv.textContent = message;
+            chatHistory.appendChild(messageDiv);
+            // Auto-scroll to the bottom of the chat history
+            chatHistory.scrollTop = chatHistory.scrollHeight;
+        }
+
+        // Allow sending message by pressing Enter
+        document.getElementById('user-input').addEventListener('keypress', function(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Aura AI - Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #212529;
+            color: #E6E0D6;
+            font-family: 'Lato', sans-serif;
+            padding: 50px;
+        }
+        .container {
+            max-width: 1200px;
+        }
+        .chart-card {
+            background-color: #393E46;
+            border-radius: 10px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            padding: 20px;
+            margin-bottom: 30px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1 class="text-center mb-5">Your Wellness Dashboard</h1>
+        <p class="text-center">Welcome, {{ session.username }}! | <a href="{{ url_for('logout') }}">Log Out</a></p>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="chart-card">
+                    <h5 class="text-center">Stress Level Over Time</h5>
+                    <canvas id="stressChart"></canvas>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="chart-card">
+                    <h5 class="text-center">Anxiety Score Over Time</h5>
+                    <canvas id="anxietyChart"></canvas>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="chart-card">
+                    <h5 class="text-center">Overall Scores</h5>
+                    <canvas id="pieChart"></canvas>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="chart-card">
+                    <h5 class="text-center">Mental Wellness Snapshot</h5>
+                    <canvas id="radarChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // Data is now passed from the Flask backend
+        const dashboardData = {{ dashboard_data | tojson | safe }};
+
+        function createBarChart(chartId, label, data, color) {
+            const ctx = document.getElementById(chartId).getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: dashboardData.labels,
+                    datasets: [{
+                        label: label,
+                        data: data,
+                        backgroundColor: color,
+                        borderColor: 'transparent',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 10
+                        }
+                    }
+                }
+            });
+        }
+
+        function createPieChart(chartId, labels, data, colors) {
+            const ctx = document.getElementById(chartId).getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Overall Scores',
+                        data: data,
+                        backgroundColor: colors,
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: { color: '#E6E0D6' }
+                        },
+                        title: { display: true, text: 'Overall Scores', color: '#E6E0D6' }
+                    }
+                }
+            });
+        }
+
+        function createRadarChart(chartId, labels, data, color) {
+            const ctx = document.getElementById(chartId).getContext('2d');
+            new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Current Scores',
+                        data: data,
+                        backgroundColor: 'rgba(230, 185, 128, 0.4)',
+                        borderColor: '#E6B980',
+                        pointBackgroundColor: '#E6B980',
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: '#E6B980'
+                    }]
+                },
+                options: {
+                    scales: { r: { angleLines: { color: '#E6E0D6' }, grid: { color: 'rgba(230, 224, 214, 0.2)' }, pointLabels: { font: { size: 14 }, color: '#E6E0D6' }, suggestedMin: 0, suggestedMax: 10, ticks: { backdropColor: 'transparent', color: '#E6E0D6', showLabelBackdrop: false } } },
+                    plugins: { legend: { labels: { color: '#E6E0D6' } } }
+                }
+            });
+        }
+
+        if (dashboardData.labels && dashboardData.labels.length > 0) {
+            createBarChart('stressChart', 'Stress Level', dashboardData.stress_scores, '#E6B980');
+            createBarChart('anxietyChart', 'Anxiety Score', dashboardData.anxiety_scores, '#F7D08A');
+
+            const latestScores = dashboardData.latest_scores;
+            const pieChartLabels = ['Anxiety', 'Depression', 'Stress'];
+            const pieChartData = [
+                latestScores.anxiety_score,
+                latestScores.depression_score,
+                latestScores.stress_level
+            ];
+            const pieChartColors = ['#E6B980', '#F7D08A', '#994D1C'];
+            createPieChart('pieChart', pieChartLabels, pieChartData, pieChartColors);
+
+            const radarChartLabels = ['Anxiety', 'Depression', 'Stress'];
+            const radarChartData = [
+                latestScores.anxiety_score,
+                latestScores.depression_score,
+                latestScores.stress_level
+            ];
+            createRadarChart('radarChart', radarChartLabels, radarChartData, '#E6B980');
+
+        } else {
+            document.getElementById('stressChart').parentNode.innerHTML = '<p class="text-center mt-4">No data available to display.</p>';
+            document.getElementById('anxietyChart').parentNode.innerHTML = '<p class="text-center mt-4">No data available to display.</p>';
+            document.getElementById('pieChart').parentNode.innerHTML = '<p class="text-center mt-4">No data available to display.</p>';
+            document.getElementById('radarChart').parentNode.innerHTML = '<p class="text-center mt-4">No data available to display.</p>';
+        }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
