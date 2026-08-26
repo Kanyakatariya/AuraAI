@@ -3,6 +3,7 @@ from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 import os
 import json
+from groq import Groq
 from openai import OpenAI
 from dotenv import load_dotenv
 from datetime import datetime
@@ -13,7 +14,7 @@ from data.models.predict import predict_mental_state, analyze_weekly_entries
 
 # Load environment variables
 load_dotenv()
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
 # --- Flask App & Database Configuration ---
 app = Flask(__name__)
@@ -58,7 +59,7 @@ class JournalEntry(db.Model):
     timestamp = db.Column(db.DateTime, server_default=db.func.now())
 
 
-# --- UI/UX and General App Settings (Unchanged from your previous code) ---
+
 FEATURES = [
     'age', 'gender', 'education_level', 'employment_status', 'sleep_hours',
     'physical_activity_hrs', 'social_support_score', 'anxiety_score',
@@ -238,7 +239,7 @@ def save_journal_entry():
 # Other routes (unchanged)
 @app.route('/suggestions')
 def suggestions():
-    return render_template('suggestions.html')
+    return render_template('suggestions_full.html')
 
 
 @app.route('/suggestions_full')
@@ -271,7 +272,7 @@ def chat():
 
     try:
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model="openai/gpt-oss-20b",
             messages=[system_prompt] + conversation_history,
             temperature=0.7
         )
@@ -310,7 +311,4 @@ def quick_tips():
 
 # --- Main Entry Point ---
 if __name__ == '__main__':
-    with app.app_context():
-        # This will create tables if they don't already exist
-        db.create_all()
     app.run(debug=True)

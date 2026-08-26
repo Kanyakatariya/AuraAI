@@ -1,0 +1,8 @@
+# create_tables.py
+
+from app import db, app
+
+# Create tables within the application context
+with app.app_context():
+    db.create_all()
+    print("Database tables created successfully!")
